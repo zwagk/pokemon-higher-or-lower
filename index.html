@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pokémon Higher or Lower</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#120a0a;--bg2:#1a0e0e;--bg3:#241414;--card:#1e1010;
+  --bd:rgba(255,255,255,.07);--bd2:rgba(255,255,255,.12);
+  --tx:#f0e8e8;--tx2:#b09090;--tx3:#7a5a5a;
+  --acc:#c93030;--acc2:#f95555;--gold:#f5c842;--red:#ff5f6d;--green:#43e97b;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--disp:'Bebas Neue',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-family:var(--sans);background:var(--bg);color:var(--tx);min-height:100vh;overflow-x:hidden}
+html::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");
+  background-size:200px;opacity:.4}
+
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 16px 80px}
+
+/* ── header ── */
+.hdr{width:100%;max-width:900px;padding:24px 0 16px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.hdr-title{font-family:var(--disp);font-size:clamp(44px,8vw,76px);letter-spacing:.06em;line-height:1}
+.hdr-title span{color:var(--acc2)}
+.hdr-sub{font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx3)}
+
+/* ── screens ── */
+.screen{display:none;width:100%;max-width:900px}
+.screen.active{display:flex;flex-direction:column;align-items:center;gap:18px}
+
+/* ── gen picker (shared style) ── */
+.gen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px;width:100%}
+.gen-btn{position:relative;padding:16px 8px;border:1px solid var(--bd2);border-radius:8px;background:var(--card);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  transition:border-color .2s,transform .15s,background .2s;overflow:hidden}
+.gen-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--acc) 0%,transparent 60%);opacity:0;transition:opacity .2s}
+.gen-btn:hover{border-color:var(--acc2);transform:translateY(-2px)}
+.gen-btn:hover::before{opacity:.08}
+.gen-btn.selected{border-color:var(--acc2);background:color-mix(in srgb,var(--acc) 14%,var(--card))}
+.gen-btn.selected::before{opacity:.1}
+.gen-btn.selected .gen-num{color:#fff}
+.gen-num{font-family:var(--disp);font-size:32px;color:var(--acc2);line-height:1;transition:color .15s}
+.gen-label{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);text-align:center}
+.gen-range{font-size:13px;color:var(--tx2);font-weight:500}
+.gen-tick{position:absolute;top:6px;right:7px;width:14px;height:14px;border-radius:50%;
+  background:var(--acc2);display:none;align-items:center;justify-content:center;font-size:9px;color:#fff}
+.gen-btn.selected .gen-tick{display:flex}
+.gen-sel-hint{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-align:center;min-height:20px;color:var(--tx3)}
+.gen-action-row{display:flex;gap:10px;width:100%;flex-wrap:wrap;align-items:center;justify-content:center}
+
+/* ── buttons ── */
+.btn{padding:11px 24px;border-radius:7px;border:1px solid var(--acc);background:transparent;color:var(--acc2);
+  cursor:pointer;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+  transition:background .15s,color .15s,transform .1s}
+.btn:hover{background:var(--acc);color:#fff;transform:translateY(-1px)}
+.btn.primary{background:var(--acc);color:#fff}
+.btn.primary:hover{background:var(--acc2);border-color:var(--acc2)}
+.btn.ghost{border-color:var(--bd2);color:var(--tx3);font-size:12px;padding:8px 16px}
+.btn.ghost:hover{background:var(--bg3);color:var(--tx);border-color:var(--tx3)}
+.btn.correct{background:var(--green);border-color:var(--green);color:#0c0c12}
+.btn.wrong{background:var(--red);border-color:var(--red);color:#fff}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+/* ── modal ── */
+.modal-bg{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);
+  align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-bg.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--bd2);border-radius:14px;
+  width:min(420px,94vw);padding:28px 24px;display:flex;flex-direction:column;gap:20px;
+  animation:slideUp .25s ease both}
+.modal-title{font-family:var(--disp);font-size:32px;letter-spacing:.06em;color:var(--tx)}
+.modal-section{display:flex;flex-direction:column;gap:10px}
+.modal-section-title{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx3)}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--tx3);font-size:20px;padding:0;line-height:1;margin-left:auto}
+.modal-close:hover{color:var(--tx)}
+.modal-head{display:flex;align-items:center;gap:12px}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;border-radius:8px;background:var(--bg3);border:1px solid var(--bd)}
+.toggle-label{font-size:14px;color:var(--tx);font-weight:500}
+.toggle-sub{font-size:12px;color:var(--tx3);margin-top:2px}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--bg);border:1px solid var(--bd2);border-radius:11px;cursor:pointer;transition:.2s}
+.toggle-slider::before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;
+  background:var(--tx3);border-radius:50%;transition:.2s}
+.toggle input:checked+.toggle-slider{background:var(--acc);border-color:var(--acc)}
+.toggle input:checked+.toggle-slider::before{transform:translateX(18px);background:#fff}
+
+/* ── streak bar ── */
+.streak-bar{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);
+  border:1px solid var(--bd);border-radius:8px;padding:10px 16px}
+.streak-label{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+.streak-num{font-family:var(--disp);font-size:36px;color:var(--acc2);letter-spacing:.04em;line-height:1}
+.streak-best{font-family:var(--mono);font-size:11px;color:var(--tx3);margin-left:auto}
+
+/* ── game area: two pokemon cards + VS ── */
+.hl-area{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;width:100%;align-items:center}
+@media(max-width:580px){.hl-area{grid-template-columns:1fr;gap:12px}}
+
+.poke-card{border:1px solid var(--bd2);border-radius:12px;background:var(--card);
+  padding:20px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;
+  position:relative;overflow:hidden}
+.poke-card::before{content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;
+  background:radial-gradient(circle,var(--acc) 0%,transparent 70%);opacity:.07;pointer-events:none}
+.poke-card.left-card .poke-card::before{left:-40px;right:auto;background:radial-gradient(circle,var(--green) 0%,transparent 70%)}
+
+.pc-sprite-box{width:140px;height:140px;background:var(--bg3);border:1px solid var(--bd);
+  border-radius:8px;display:flex;align-items:center;justify-content:center}
+.pc-sprite{width:120px;height:120px;image-rendering:pixelated}
+.pc-name{font-family:var(--disp);font-size:26px;letter-spacing:.04em;text-align:center;text-transform:capitalize;line-height:1}
+.pc-types{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.type-pill{font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;color:#fff;text-transform:capitalize;letter-spacing:.04em}
+.pc-stat-label{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+.pc-stat-val{font-family:var(--disp);font-size:72px;letter-spacing:.02em;line-height:1;transition:color .3s}
+.pc-stat-val.hidden{color:var(--tx3)}
+.pc-stat-val.revealed{animation:popIn .3s cubic-bezier(.4,0,.2,1) both}
+.pc-stat-val.correct-reveal{color:var(--green)}
+.pc-stat-val.wrong-reveal{color:var(--red)}
+.pc-stat-val.tie-reveal{color:var(--gold)}
+@keyframes popIn{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── VS divider ── */
+.vs-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.vs-badge{font-family:var(--disp);font-size:28px;color:var(--tx3);letter-spacing:.06em}
+@media(max-width:580px){.vs-col{flex-direction:row;gap:10px}}
+
+/* ── question + buttons ── */
+.question-area{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;
+  background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:20px 24px}
+.question-txt{font-family:var(--sans);font-size:16px;font-weight:500;text-align:center;line-height:1.5;color:var(--tx)}
+.question-txt .pname{color:var(--acc2);font-weight:600}
+.question-txt .sname{color:var(--gold);font-weight:600}
+.hl-btns{display:flex;gap:14px}
+.hl-btn{padding:14px 36px;border-radius:8px;border:1px solid var(--bd2);background:var(--bg3);
+  cursor:pointer;font-family:var(--disp);font-size:22px;letter-spacing:.06em;
+  transition:border-color .15s,background .15s,transform .1s;color:var(--tx)}
+.hl-btn:hover{transform:translateY(-2px)}
+.hl-btn.higher:hover{border-color:var(--green);background:color-mix(in srgb,var(--green) 15%,var(--bg3));color:var(--green)}
+.hl-btn.lower:hover{border-color:var(--red);background:color-mix(in srgb,var(--red) 15%,var(--bg3));color:var(--red)}
+.hl-btn.correct{border-color:var(--green);background:color-mix(in srgb,var(--green) 20%,var(--bg3));color:var(--green);pointer-events:none}
+.hl-btn.wrong{border-color:var(--red);background:color-mix(in srgb,var(--red) 20%,var(--bg3));color:var(--red);pointer-events:none}
+.hl-btn.disabled{opacity:.35;pointer-events:none}
+
+/* ── result feedback ── */
+.result-msg{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-align:center;
+  min-height:20px;transition:color .2s}
+.result-msg.correct{color:var(--green)}
+.result-msg.wrong{color:var(--red)}
+.result-msg.tie{color:var(--gold)}
+
+/* ── game over card ── */
+.over-card{width:100%;border:1px solid var(--bd2);border-radius:16px;background:var(--card);
+  padding:40px 28px;display:flex;flex-direction:column;align-items:center;gap:18px;
+  animation:slideUp .4s ease both}
+.over-icon{font-size:64px;line-height:1}
+.over-title{font-family:var(--disp);font-size:56px;letter-spacing:.06em;color:var(--red)}
+.over-streak{font-family:var(--disp);font-size:80px;letter-spacing:.02em;line-height:1;color:var(--tx)}
+.over-sub{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+.over-best{font-family:var(--disp);font-size:32px;color:var(--gold)}
+.over-best-lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+
+/* ── loading spinner ── */
+.spinner{width:28px;height:28px;border:2px solid var(--bd2);border-top-color:var(--acc2);
+  border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-row{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--tx3)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="hdr">
+  <div class="hdr-title">HIGHER <span>OR</span> LOWER</div>
+  <div class="hdr-sub">Pokémon stat challenge · How far can you go?</div>
+</div>
+
+<!-- ─── OPTIONS MODAL ─── -->
+<div class="modal-bg" id="modal-opts">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Options</div>
+      <button class="modal-close" onclick="closeOpts()">✕</button>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">Advanced</div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">Include Mega Evolutions</div>
+          <div class="toggle-sub">Megas are equally weighted with regular Pokémon</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-megas" onchange="saveOpts()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── GEN SELECT ─── -->
+<div class="screen active" id="scr-gen">
+  <div style="font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx3)">Choose one or more generations</div>
+  <div class="gen-grid" id="gen-grid"></div>
+  <div class="gen-sel-hint" id="gen-sel-hint">No generations selected</div>
+  <div class="gen-action-row">
+    <button class="btn ghost" onclick="openOpts()">⚙ Options</button>
+    <button class="btn" onclick="selectAllGens()">All Gens</button>
+    <button class="btn" onclick="selectRandomGen()">🎲 Random Gen</button>
+    <button class="btn primary" id="play-btn" onclick="startGame()" disabled style="opacity:.4;cursor:not-allowed">Play</button>
+  </div>
+</div>
+
+<!-- ─── GAME ─── -->
+<div class="screen" id="scr-game">
+
+  <!-- streak + controls -->
+  <div class="streak-bar">
+    <div>
+      <div class="streak-label">Streak</div>
+      <div class="streak-num" id="streak-num">0</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px;margin-left:12px">
+      <div class="streak-best" id="streak-best">Best: 0</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--tx3)" id="gen-badge-game"></div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <button class="btn ghost" onclick="restartGame()">↺ Restart</button>
+      <button class="btn ghost" onclick="goHome()">← Back</button>
+    </div>
+  </div>
+
+  <!-- two pokemon + VS -->
+  <div class="hl-area">
+    <!-- LEFT (known) -->
+    <div class="poke-card" id="card-left">
+      <div style="font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--green)">Reference</div>
+      <div class="pc-sprite-box" id="sprite-left"><div class="spinner"></div></div>
+      <div class="pc-name" id="name-left">—</div>
+      <div class="pc-types" id="types-left"></div>
+      <div class="pc-stat-label" id="stat-label-left">—</div>
+      <div class="pc-stat-val" id="stat-val-left">—</div>
+    </div>
+
+    <!-- VS -->
+    <div class="vs-col">
+      <div class="vs-badge">VS</div>
+    </div>
+
+    <!-- RIGHT (mystery) -->
+    <div class="poke-card" id="card-right">
+      <div style="font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)">Challenge</div>
+      <div class="pc-sprite-box" id="sprite-right"><div class="spinner"></div></div>
+      <div class="pc-name" id="name-right">—</div>
+      <div class="pc-types" id="types-right"></div>
+      <div class="pc-stat-label" id="stat-label-right">—</div>
+      <div class="pc-stat-val hidden" id="stat-val-right">?</div>
+    </div>
+  </div>
+
+  <!-- question + higher/lower buttons -->
+  <div class="question-area" id="question-area">
+    <div class="loading-row"><div class="spinner"></div><span>Loading Pokémon…</span></div>
+  </div>
+
+</div>
+
+<!-- ─── GAME OVER ─── -->
+<div class="screen" id="scr-over">
+  <div class="over-card" id="over-card"></div>
+  <div class="btn-row">
+    <button class="btn primary" onclick="restartGame()">Play Again</button>
+    <button class="btn" onclick="goHome()">Change Gen</button>
+  </div>
+</div>
+
+</div><!-- /page -->
+
+<footer style="width:100%;text-align:center;padding:20px 16px 32px;font-family:var(--mono);font-size:11px;color:var(--tx3);letter-spacing:.08em">
+  <a href="https://github.com/zwagk" target="_blank" rel="noopener"
+    style="color:var(--tx3);text-decoration:none;transition:color .15s"
+    onmouseover="this.style.color='var(--acc2)'" onmouseout="this.style.color='var(--tx3)'">
+    github.com/zwagk
+  </a>
+  <span style="margin:0 10px;opacity:.3">·</span>
+  <span style="opacity:.5">Data from PokéAPI</span>
+  <span style="margin:0 10px;opacity:.3">·</span>
+  <span style="opacity:.5">Pokémon © Nintendo / Game Freak</span>
+</footer>
+
+<script>
+'use strict';
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+const GENS=[
+  {n:1,label:'Kanto',  rom:'I',   s:1,   e:151},
+  {n:2,label:'Johto',  rom:'II',  s:152, e:251},
+  {n:3,label:'Hoenn',  rom:'III', s:252, e:386},
+  {n:4,label:'Sinnoh', rom:'IV',  s:387, e:493},
+  {n:5,label:'Unova',  rom:'V',   s:494, e:649},
+  {n:6,label:'Kalos',  rom:'VI',  s:650, e:721},
+  {n:7,label:'Alola',  rom:'VII', s:722, e:809},
+  {n:8,label:'Galar',  rom:'VIII',s:810, e:905},
+  {n:9,label:'Paldea', rom:'IX',  s:906, e:1025},
+];
+
+const TC={normal:'#9FA0A4',fire:'#FF6B3D',water:'#4D9BE6',electric:'#C8A800',grass:'#63BC5A',ice:'#74CEC0',fighting:'#CE4069',poison:'#AB6AC8',ground:'#D97845',flying:'#89AAE3',psychic:'#F95587',bug:'#90C12C',rock:'#C9B78B',ghost:'#5269AC',dragon:'#0B6DC3',dark:'#595761',steel:'#5A8EA2',fairy:'#EC8FE6'};
+
+const STAT_KEYS=['hp','attack','defense','special-attack','special-defense','speed'];
+const STAT_LABELS={hp:'HP',attack:'ATK',defense:'DEF','special-attack':'SP.ATK','special-defense':'SP.DEF',speed:'SPE'};
+const SMAP={'hp':'hp','attack':'atk','defense':'def','special-attack':'spa','special-defense':'spd','speed':'spe'};
+
+const GEN_MEGAS={
+  1:[10033,10034,10035,10036,10037,10038,10039,10040,10041,10042,10043,10044,10090,10091,10115],
+  2:[10045,10046,10047,10048,10049,10077],
+  3:[10050,10051,10052,10053,10054,10055,10056,10057,10058,10059,10060,10061,10062,10063,10064,10065,10070,10071,10074,10075,10083,10084],
+  4:[10066,10067,10072,10076,10082],
+  5:[10068],
+  6:[10069,10080],
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const OPTS={megas:false};
+let selectedGens=new Set();
+let G={};
+const CACHE={};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const $=id=>document.getElementById(id);
+const cap=s=>s?s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'';
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');}
+
+// ── Options ───────────────────────────────────────────────────────────────────
+function openOpts(){$('modal-opts').classList.add('open');}
+function closeOpts(){$('modal-opts').classList.remove('open');}
+function saveOpts(){OPTS.megas=$('opt-megas').checked;}
+$('modal-opts').addEventListener('mousedown',e=>{if(e.target===$('modal-opts'))closeOpts();});
+
+// ── Gen select ────────────────────────────────────────────────────────────────
+function buildGenGrid(){
+  selectedGens.clear();
+  $('gen-grid').innerHTML=GENS.map(g=>`
+    <button class="gen-btn" data-n="${g.n}" onclick="toggleGen(${g.n})">
+      <div class="gen-tick">✓</div>
+      <div class="gen-num">${g.rom}</div>
+      <div class="gen-label">${g.label}</div>
+      <div class="gen-range">#${g.s}–${g.e}</div>
+    </button>`).join('');
+  updateGenUI();
+}
+function toggleGen(n){
+  if(selectedGens.has(n))selectedGens.delete(n);else selectedGens.add(n);
+  document.querySelector(`.gen-btn[data-n="${n}"]`).classList.toggle('selected',selectedGens.has(n));
+  updateGenUI();
+}
+function selectAllGens(){
+  const all=selectedGens.size===GENS.length;
+  if(all){selectedGens.clear();document.querySelectorAll('.gen-btn').forEach(b=>b.classList.remove('selected'));}
+  else{GENS.forEach(g=>selectedGens.add(g.n));document.querySelectorAll('.gen-btn').forEach(b=>b.classList.add('selected'));}
+  updateGenUI();
+}
+function selectRandomGen(){
+  selectedGens.clear();document.querySelectorAll('.gen-btn').forEach(b=>b.classList.remove('selected'));
+  const pick=GENS[Math.floor(Math.random()*GENS.length)];
+  selectedGens.add(pick.n);
+  document.querySelector(`.gen-btn[data-n="${pick.n}"]`).classList.add('selected');
+  updateGenUI();
+}
+function updateGenUI(){
+  const count=selectedGens.size;
+  const hint=$('gen-sel-hint'),btn=$('play-btn');
+  if(!count){hint.textContent='No generations selected';btn.disabled=true;btn.style.opacity='.4';btn.style.cursor='not-allowed';}
+  else if(count===GENS.length){hint.textContent='All 9 generations selected';btn.disabled=false;btn.style.opacity='1';btn.style.cursor='pointer';}
+  else{hint.textContent=GENS.filter(g=>selectedGens.has(g.n)).map(g=>g.label).join(', ');btn.disabled=false;btn.style.opacity='1';btn.style.cursor='pointer';}
+}
+
+// ── Fetch Pokémon ──────────────────────────────────────────────────────────────
+function randomId(){
+  const gens=GENS.filter(g=>selectedGens.has(g.n));
+  const baseSlots=[],megaSlots=[];
+  for(const gen of gens){
+    for(let i=gen.s;i<=gen.e;i++) baseSlots.push({id:i,gen});
+    if(OPTS.megas&&GEN_MEGAS[gen.n]) for(const id of GEN_MEGAS[gen.n]) megaSlots.push({id,gen});
+  }
+  const total=baseSlots.length+megaSlots.length;
+  const idx=Math.floor(Math.random()*total);
+  return idx<baseSlots.length?baseSlots[idx]:megaSlots[idx-baseSlots.length];
+}
+
+async function fetchPoke(entry){
+  if(CACHE[entry.id]) return CACHE[entry.id];
+  const r=await fetch(`https://pokeapi.co/api/v2/pokemon/${entry.id}`);
+  if(!r.ok) throw 0;
+  const d=await r.json();
+  const stats={};
+  d.stats.forEach(s=>{stats[s.stat.name]=s.base_stat;});
+  let dexNum=entry.id;
+  if(entry.id>=10000&&d.species?.url){const m=d.species.url.match(/\/(\d+)\/?$/);if(m)dexNum=+m[1];}
+  const p={id:entry.id,dexNum,name:d.name,types:d.types.map(t=>t.type.name),sprite:d.sprites.front_default||'',stats,gen:entry.gen};
+  CACHE[entry.id]=p;
+  return p;
+}
+
+// ── Render a poke card side ───────────────────────────────────────────────────
+function renderCard(side, poke, stat, hideVal){
+  const spriteEl=$(side==='left'?'sprite-left':'sprite-right');
+  const nameEl=$(side==='left'?'name-left':'name-right');
+  const typesEl=$(side==='left'?'types-left':'types-right');
+  const statLblEl=$(side==='left'?'stat-label-left':'stat-label-right');
+  const statValEl=$(side==='left'?'stat-val-left':'stat-val-right');
+
+  spriteEl.innerHTML=poke.sprite
+    ?`<img class="pc-sprite" src="${poke.sprite}" alt="${poke.name}" onerror="this.style.display='none'">`
+    :'<div style="font-size:36px;color:var(--tx3)">?</div>';
+  nameEl.textContent=cap(poke.name);
+  typesEl.innerHTML=poke.types.map(t=>`<span class="type-pill" style="background:${TC[t]||'#888'}">${t}</span>`).join('');
+  statLblEl.textContent=STAT_LABELS[stat];
+  if(hideVal){
+    statValEl.textContent='?';
+    statValEl.className='pc-stat-val hidden';
+  }else{
+    statValEl.textContent=poke.stats[stat];
+    statValEl.className='pc-stat-val';
+  }
+}
+
+function revealRight(correct){
+  const el=$('stat-val-right');
+  el.textContent=G.right.stats[G.stat];
+  el.className='pc-stat-val revealed '+(correct?'correct-reveal':correct===null?'tie-reveal':'wrong-reveal');
+}
+
+// ── Build question ────────────────────────────────────────────────────────────
+function renderQuestion(locked){
+  const qa=$('question-area');
+  const lName=`<span class="pname">${cap(G.left.name)}</span>`;
+  const rName=`<span class="pname">${cap(G.right.name)}</span>`;
+  const sStat=`<span class="sname">${STAT_LABELS[G.stat]}</span>`;
+  const lVal=G.left.stats[G.stat];
+  qa.innerHTML=`
+    <div class="question-txt">Is ${rName}'s ${sStat} higher or lower than ${lName}'s ${sStat} of <span class="sname">${lVal}</span>?</div>
+    <div class="hl-btns">
+      <button class="hl-btn higher${locked?' disabled':''}" id="btn-higher" onclick="guess('higher')" ${locked?'disabled':''}>▲ Higher</button>
+      <button class="hl-btn lower${locked?' disabled':''}"  id="btn-lower"  onclick="guess('lower')"  ${locked?'disabled':''}>▼ Lower</button>
+    </div>
+    <div class="result-msg" id="result-msg"></div>`;
+}
+
+// ── Game ──────────────────────────────────────────────────────────────────────
+async function startGame(){
+  G={
+    gens:GENS.filter(g=>selectedGens.has(g.n)),
+    streak:0,
+    best:G.best||0,
+    left:null,right:null,stat:null,
+    locked:false,
+  };
+  $('gen-badge-game').textContent=G.gens.length===GENS.length?'All Gens':G.gens.map(g=>'Gen '+g.rom).join(' · ');
+  updateStreakDisplay();
+  showScreen('scr-game');
+  await loadRound(true);
+}
+
+function restartGame(){
+  G.streak=0;
+  updateStreakDisplay();
+  showScreen('scr-game');
+  loadRound(true);
+}
+
+function goHome(){buildGenGrid();showScreen('scr-gen');}
+
+async function loadRound(freshLeft){
+  G.locked=false;
+  $('question-area').innerHTML=`<div class="loading-row"><div class="spinner"></div><span>Loading…</span></div>`;
+
+  // Reset right card
+  $('sprite-right').innerHTML='<div class="spinner"></div>';
+  $('name-right').textContent='—';$('types-right').innerHTML='';
+  $('stat-label-right').textContent='—';$('stat-val-right').textContent='?';$('stat-val-right').className='pc-stat-val hidden';
+
+  try{
+    // Pick stat first
+    G.stat=STAT_KEYS[Math.floor(Math.random()*STAT_KEYS.length)];
+
+    if(freshLeft||!G.left){
+      // Reset left card too
+      $('sprite-left').innerHTML='<div class="spinner"></div>';
+      $('name-left').textContent='—';$('types-left').innerHTML='';
+      $('stat-label-left').textContent='—';$('stat-val-left').textContent='—';
+      const leftEntry=randomId();
+      G.left=await fetchPoke(leftEntry);
+    }
+
+    // Pick right — keep re-rolling if same Pokémon as left
+    let rightEntry,rightPoke;
+    do{rightEntry=randomId();rightPoke=await fetchPoke(rightEntry);}
+    while(rightPoke.id===G.left.id);
+    G.right=rightPoke;
+
+    renderCard('left',G.left,G.stat,false);
+    renderCard('right',G.right,G.stat,true);
+    renderQuestion(false);
+  }catch(e){
+    $('question-area').innerHTML=`<div class="loading-row" style="color:var(--red)">Error — retrying…</div>`;
+    setTimeout(()=>loadRound(freshLeft),1500);
+  }
+}
+
+async function guess(dir){
+  if(G.locked)return;
+  G.locked=true;
+
+  const leftVal=G.left.stats[G.stat];
+  const rightVal=G.right.stats[G.stat];
+  const tie=leftVal===rightVal;
+  const correct=tie?null:(dir==='higher'?rightVal>leftVal:rightVal<leftVal);
+
+  // Reveal right stat
+  revealRight(correct);
+
+  // Flash buttons
+  const hBtn=$('btn-higher'),lBtn=$('btn-lower');
+  if(hBtn)hBtn.classList.add(dir==='higher'?(correct||tie)?'correct':'wrong':'disabled');
+  if(lBtn)lBtn.classList.add(dir==='lower'?(correct||tie)?'correct':'wrong':'disabled');
+
+  // Message
+  const msg=$('result-msg');
+  if(msg){
+    if(tie){msg.className='result-msg tie';msg.textContent=`It's a tie! Both have ${rightVal}. Counts as correct.`;}
+    else if(correct){msg.className='result-msg correct';msg.textContent=`Correct! ${cap(G.right.name)}'s ${STAT_LABELS[G.stat]} is ${rightVal}.`;}
+    else{msg.className='result-msg wrong';msg.textContent=`Wrong. ${cap(G.right.name)}'s ${STAT_LABELS[G.stat]} is ${rightVal}, ${rightVal>leftVal?'higher':'lower'} than ${leftVal}.`;}
+  }
+
+  if(correct||tie){
+    G.streak++;
+    if(G.streak>G.best)G.best=G.streak;
+    updateStreakDisplay();
+    // Next round: right becomes new left
+    setTimeout(()=>{
+      G.left=G.right;
+      loadRound(false);
+    },1200);
+  }else{
+    const finalStreak=G.streak; // save before reset
+    G.streak=0;
+    updateStreakDisplay();
+    setTimeout(()=>showGameOver(finalStreak),1400);
+  }
+}
+
+function updateStreakDisplay(){
+  $('streak-num').textContent=G.streak;
+  $('streak-best').textContent='Best: '+(G.best||0);
+}
+
+function showGameOver(finalStreak){
+  $('over-card').innerHTML=`
+    <div class="over-icon">💀</div>
+    <div class="over-title">Game Over</div>
+    <div class="over-streak">${finalStreak}</div>
+    <div class="over-sub">Final streak</div>
+    ${G.best>0?`<div class="over-best-lbl">All-time best</div><div class="over-best">${G.best}</div>`:''}`;
+  showScreen('scr-over');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+buildGenGrid();
+</script>
+</body>
+</html>
